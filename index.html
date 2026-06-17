@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ուսումնական Ռոբոտ 3D - Քանդում/Հավաքում</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0d1117;
+            color: #c9d1d9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .title {
+            text-align: center;
+            padding: 15px;
+            z-index: 100;
+        }
+        .title h1 {
+            font-size: 2.2em;
+            color: #f0f6fc;
+            text-shadow: 0 0 20px #58a6ff;
+            margin-bottom: 5px;
+        }
+        .title p {
+            font-size: 1.1em;
+            color: #58a6ff;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 15px;
+            z-index: 100;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        button {
+            padding: 10px 24px;
+            font-size: 14px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        button:hover {
+            transform: scale(1.05);
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .btn-disassemble {
+            background: #f78166;
+            color: white;
+        }
+        .btn-disassemble:hover:not(:disabled) {
+            box-shadow: 0 0 20px #f78166;
+        }
+        .btn-assemble {
+            background: #238636;
+            color: white;
+        }
+        .btn-assemble:hover:not(:disabled) {
+            box-shadow: 0 0 20px #238636;
+        }
+        .btn-auto {
+            background: #58a6ff;
+            color: white;
+        }
+        .btn-auto:hover:not(:disabled) {
+            box-shadow: 0 0 20px #58a6ff;
+        }
+        .btn-rotate {
+            background: #d2a8ff;
+            color: #0d1117;
+        }
+        .btn-rotate:hover:not(:disabled) {
+            box-shadow: 0 0 20px #d2a8ff;
+        }
+
+        .status {
+            font-size: 1.2em;
+            margin-bottom: 10px;
+            color: #ffbe0b;
+            font-weight: bold;
+            min-height: 30px;
+            z-index: 100;
+        }
+
+        .progress-container {
+            width: 80%;
+            max-width: 600px;
+            height: 8px;
+            background: #21262d;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            overflow: hidden;
+            z-index: 100;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #58a6ff, #238636);
+            border-radius: 4px;
+            transition: width 0.1s linear;
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 900px;
+            height: 650px;
+            background: radial-gradient(circle at center, #161b22 0%, #0d1117 100%);
+            border-radius: 20px;
+            border: 2px solid #30363d;
+            box-shadow: 0 0 50px rgba(88, 166, 255, 0.1);
+            overflow: hidden;
+        }
+
+        canvas {
+            border-radius: 20px;
+            cursor: grab;
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        .parts-list {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(13, 17, 23, 0.95);
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 15px;
+            width: 220px;
+            display: none;
+            max-height: 80%;
+            overflow-y: auto;
+        }
+        .parts-list h3 {
+            color: #f0f6fc;
+            margin-bottom: 12px;
+            font-size: 14px;
+            border-bottom: 1px solid #30363d;
+            padding-bottom: 8px;
+        }
+        .part-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 8px 0;
+            font-size: 12px;
+            padding: 5px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+        .part-item:hover {
+            background: rgba(88, 166, 255, 0.1);
+        }
+        .part-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+        .part-count {
+            margin-left: auto;
+            background: #21262d;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+        }
+
+        .timer {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 1.8em;
+            color: #58a6ff;
+            font-weight: bold;
+            font-family: monospace;
+            background: rgba(13, 17, 23, 0.8);
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1px solid #30363d;
+        }
+
+        .sound-indicator {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            font-size: 1.5em;
+            padding: 8px;
+            border-radius: 8px;
+            background: rgba(13, 17, 23, 0.8);
+            border: 1px solid #30363d;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .sound-indicator.active {
+            opacity: 1;
+        }
+
+        .rotation-info {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;
+            color: #8b949e;
+            background: rgba(13, 17, 23, 0.8);
+            padding: 6px 12px;
+            border-radius: 6px;
+        }
+
+        .explode-slider {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 200px;
+            background: rgba(13, 17, 23, 0.8);
+            border: 1px solid #30363d;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px 0;
+        }
+        .explode-slider input {
+            writing-mode: bt-lr; /* IE */
+            -webkit-appearance: slider-vertical; /* WebKit */
+            width: 8px;
+            height: 150px;
+            padding: 0 5px;
+        }
+        .explode-label {
+            font-size: 10px;
+            color: #8b949e;
+            margin-top: 5px;
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .pulse {
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes soundWave {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <div class="title">
+        <h1>🤖 ՈՒՍՈՒՄՆԱԿԱՆ ՌՈԲՈՏ 3D</h1>
+        <p>EDUCATIONAL ROBOT - DISASSEMBLY / ASSEMBLY / ROTATION</p>
+    </div>
+
+    <div class="controls">
+        <button class="btn-disassemble" id="btnDisassemble" onclick="startDisassembly()">🔧 Քանդել</button>
+        <button class="btn-assemble" id="btnAssemble" onclick="startAssembly()">🔩 Հավաքել</button>
+        <button class="btn-auto" id="btnAuto" onclick="startAuto()">▶️ Ավտո (10վ)</button>
+        <button class="btn-rotate" id="btnRotate" onclick="toggleRotation()">🔄 Պտույտ</button>
+    </div>
+
+    <div class="status" id="status">Սեղմեք կոճակը սկսելու համար | Քաշեք մկնիկը պտտելու համար</div>
+
+    <div class="progress-container">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="canvas-container">
+        <canvas id="robotCanvas" width="900" height="650"></canvas>
+        <div class="timer" id="timer">00:00</div>
+        <div class="sound-indicator" id="soundIndicator">🔊</div>
+        <div class="rotation-info" id="rotationInfo">Պտույտ: 0° | Մեծացում: 1.0x</div>
+
+        <div class="explode-slider">
+            <input type="range" min="0" max="100" value="0" id="explodeSlider" oninput="manualExplode(this.value)">
+            <div class="explode-label">ՔԱՆԴՈՒՄ</div>
+        </div>
+
+        <div class="parts-list" id="partsList">
+            <h3>📋 Բաղադրիչներ (20 հատ)</h3>
+            <div id="partsListContent"></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('robotCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusEl = document.getElementById('status');
+        const progressBar = document.getElementById('progressBar');
+        const timerEl = document.getElementById('timer');
+        const partsList = document.getElementById('partsList');
+        const partsListContent = document.getElementById('partsListContent');
+        const soundIndicator = document.getElementById('soundIndicator');
+        const rotationInfo = document.getElementById('rotationInfo');
+        const explodeSlider = document.getElementById('explodeSlider');
+
+        // 3D Rotation variables
+        let rotationY = 0;
+        let rotationX = 0;
+        let isRotating = false;
+        let autoRotate = false;
+        let zoom = 1.0;
+        let isDragging = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+
+        // Mouse controls for rotation
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const deltaX = e.clientX - lastMouseX;
+                const deltaY = e.clientY - lastMouseY;
+                rotationY += deltaX * 0.5;
+                rotationX += deltaY * 0.5;
+                rotationX = Math.max(-30, Math.min(30, rotationX));
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+                updateRotationInfo();
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => isDragging = false);
+        canvas.addEventListener('mouseleave', () => isDragging = false);
+
+        // Zoom with wheel
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            zoom += e.deltaY * -0.001;
+            zoom = Math.max(0.5, Math.min(2.0, zoom));
+            updateRotationInfo();
+        });
+
+        function updateRotationInfo() {
+            rotationInfo.textContent = `Պտույտ: ${Math.round(rotationY)}° | Մեծացում: ${zoom.toFixed(1)}x`;
+        }
+
+        function toggleRotation() {
+            autoRotate = !autoRotate;
+            document.getElementById('btnRotate').textContent = autoRotate ? '⏹️ Կանգ' : '🔄 Պտույտ';
+            statusEl.textContent = autoRotate ? '⏵️ Ավտոմատ պտույտ...' : 'Պտույտը կանգնեցված է';
+        }
+
+        // Sound effects (visual)
+        function playSound(type) {
+            soundIndicator.textContent = type === 'disassemble' ? '🔧' : type === 'assemble' ? '🔩' : '🔊';
+            soundIndicator.classList.add('active');
+            setTimeout(() => soundIndicator.classList.remove('active'), 300);
+
+            // Create visual sound waves
+            createSoundWave();
+        }
+
+        let soundWaves = [];
+        function createSoundWave() {
+            soundWaves.push({ x: canvas.width/2, y: canvas.height/2, radius: 10, alpha: 1 });
+        }
+
+        // Enhanced robot parts with 3D coordinates
+        const parts = {
+            // HEAD (6 parts)
+            head: { x: 0, y: -180, z: 0, targetX: 0, targetY: -280, targetZ: 50, color: '#58a6ff', label: 'Գլուխ', w: 100, h: 90, type: 'sphere', category: 'head' },
+            antenna: { x: 0, y: -240, z: 0, targetX: 80, targetY: -320, targetZ: 80, color: '#d2a8ff', label: 'Անտենա', w: 8, h: 50, type: 'cylinder', category: 'sensor' },
+            antennaBall: { x: 0, y: -270, z: 0, targetX: 80, targetY: -350, targetZ: 80, color: '#ff006e', label: 'Սենսոր', w: 20, h: 20, type: 'sphere', category: 'sensor' },
+            leftEye: { x: -30, y: -190, z: 40, targetX: -120, targetY: -280, targetZ: 80, color: '#3fb950', label: 'Աջ աչք', w: 22, h: 22, type: 'sphere', category: 'head' },
+            rightEye: { x: 30, y: -190, z: 40, targetX: 120, targetY: -280, targetZ: 80, color: '#3fb950', label: 'Ձախ աչք', w: 22, h: 22, type: 'sphere', category: 'head' },
+            mouth: { x: 0, y: -165, z: 35, targetX: 0, targetY: -250, targetZ: 70, color: '#ffbe0b', label: 'Բերան', w: 40, h: 10, type: 'rect', category: 'head' },
+
+            // TORSO (3 parts)
+            torso: { x: 0, y: -50, z: 0, targetX: 0, targetY: -50, targetZ: 0, color: '#238636', label: 'Դունչ', w: 140, h: 160, type: 'roundRect', category: 'torso' },
+            chestPlate: { x: 0, y: -80, z: 50, targetX: 0, targetY: -80, targetZ: 100, color: '#2ea043', label: 'Կրծքավահան', w: 100, h: 60, type: 'roundRect', category: 'torso' },
+            screen: { x: 0, y: -20, z: 55, targetX: 0, targetY: -20, targetZ: 110, color: '#000', label: 'Էկրան', w: 90, h: 50, type: 'screen', category: 'torso' },
+
+            // ARMS (8 parts)
+            leftShoulder: { x: -85, y: -90, z: 0, targetX: -200, targetY: -120, targetZ: 50, color: '#f78166', label: 'Աջ ուս', w: 35, h: 35, type: 'sphere', category: 'joint' },
+            rightShoulder: { x: 85, y: -90, z: 0, targetX: 200, targetY: -120, targetZ: 50, color: '#f78166', label: 'Ձախ ուս', w: 35, h: 35, type: 'sphere', category: 'joint' },
+            leftArmUpper: { x: -110, y: -50, z: 0, targetX: -240, targetY: -60, targetZ: 30, color: '#f0883e', label: 'Աջ վերին ձեռք', w: 40, h: 80, type: 'roundRect', category: 'arm' },
+            rightArmUpper: { x: 110, y: -50, z: 0, targetX: 240, targetY: -60, targetZ: 30, color: '#f0883e', label: 'Ձախ վերին ձեռք', w: 40, h: 80, type: 'roundRect', category: 'arm' },
+            leftElbow: { x: -110, y: 10, z: 0, targetX: -240, targetY: 20, targetZ: 50, color: '#f78166', label: 'Աջ արմունկ', w: 25, h: 25, type: 'sphere', category: 'joint' },
+            rightElbow: { x: 110, y: 10, z: 0, targetX: 240, targetY: 20, targetZ: 50, color: '#f78166', label: 'Ձախ արմունկ', w: 25, h: 25, type: 'sphere', category: 'joint' },
+            leftArmLower: { x: -110, y: 60, z: 0, targetX: -240, targetY: 100, targetZ: 30, color: '#f0883e', label: 'Աջ ներքին ձեռք', w: 35, h: 70, type: 'roundRect', category: 'arm' },
+            rightArmLower: { x: 110, y: 60, z: 0, targetX: 240, targetY: 100, targetZ: 30, color: '#f0883e', label: 'Ձախ ներքին ձեռք', w: 35, h: 70, type: 'roundRect', category: 'arm' },
+            leftHand: { x: -110, y: 110, z: 0, targetX: -240, targetY: 160, targetZ: 60, color: '#f78166', label: 'Աջ ափ', w: 30, h: 30, type: 'sphere', category: 'arm' },
+            rightHand: { x: 110, y: 110, z: 0, targetX: 240, targetY: 160, targetZ: 60, color: '#f78166', label: 'Ձախ ափ', w: 30, h: 30, type: 'sphere', category: 'arm' },
+            leftFingers: { x: -110, y: 130, z: 0, targetX: -240, targetY: 190, targetZ: 80, color: '#ffbe0b', label: 'Աջ մատներ', w: 25, h: 15, type: 'rect', category: 'arm' },
+            rightFingers: { x: 110, y: 130, z: 0, targetX: 240, targetY: 190, targetZ: 80, color: '#ffbe0b', label: 'Ձախ մատներ', w: 25, h: 15, type: 'rect', category: 'arm' },
+
+            // LEGS (6 parts)
+            leftHip: { x: -40, y: 30, z: 0, targetX: -120, targetY: 80, targetZ: 50, color: '#f78166', label: 'Աջ կոնք', w: 30, h: 30, type: 'sphere', category: 'joint' },
+            rightHip: { x: 40, y: 30, z: 0, targetX: 120, targetY: 80, targetZ: 50, color: '#f78166', label: 'Ձախ կոնք', w: 30, h: 30, type: 'sphere', category: 'joint' },
+            leftLegUpper: { x: -40, y: 90, z: 0, targetX: -120, targetY: 150, targetZ: 30, color: '#8b949e', label: 'Աջ վերին ոտք', w: 45, h: 90, type: 'roundRect', category: 'leg' },
+            rightLegUpper: { x: 40, y: 90, z: 0, targetX: 120, targetY: 150, targetZ: 30, color: '#8b949e', label: 'Ձախ վերին ոտք', w: 45, h: 90, type: 'roundRect', category: 'leg' },
+            leftKnee: { x: -40, y: 140, z: 0, targetX: -120, targetY: 210, targetZ: 50, color: '#f78166', label: 'Աջ ծունկ', w: 25, h: 25, type: 'sphere', category: 'joint' },
+            rightKnee: { x: 40, y: 140, z: 0, targetX: 120, targetY: 210, targetZ: 50, color: '#f78166', label: 'Ձախ ծունկ', w: 25, h: 25, type: 'sphere', category: 'joint' },
+            leftLegLower: { x: -40, y: 190, z: 0, targetX: -120, targetY: 280, targetZ: 30, color: '#8b949e', label: 'Աջ ներքին ոտք', w: 40, h: 80, type: 'roundRect', category: 'leg' },
+            rightLegLower: { x: 40, y: 190, z: 0, targetX: 120, targetY: 280, targetZ: 30, color: '#8b949e', label: 'Ձախ ներքին ոտք', w: 40, h: 80, type: 'roundRect', category: 'leg' },
+            leftFoot: { x: -40, y: 240, z: 10, targetX: -120, targetY: 350, targetZ: 60, color: '#f78166', label: 'Աջ ոտնաթաթ', w: 55, h: 25, type: 'roundRect', category: 'leg' },
+            rightFoot: { x: 40, y: 240, z: 10, targetX: 120, targetY: 350, targetZ: 60, color: '#f78166', label: 'Ձախ ոտնաթաթ', w: 55, h: 25, type: 'roundRect', category: 'leg' },
+
+            // BACKPACK
+            backpack: { x: 0, y: -60, z: -60, targetX: 0, targetY: -60, targetZ: -150, color: '#6e7681', label: 'Պայուսակ', w: 100, h: 120, type: 'roundRect', category: 'torso' }
+        };
+
+        let currentPositions = {};
+        let animationId = null;
+        let isAnimating = false;
+        let startTime = 0;
+        let duration = 2500;
+        let phase = 'idle';
+        let autoMode = false;
+        let autoStep = 0;
+
+        function initPositions() {
+            for (let key in parts) {
+                currentPositions[key] = { x: parts[key].x, y: parts[key].y, z: parts[key].z };
+            }
+        }
+
+        // 3D projection
+        function project3D(x, y, z) {
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2 - 50;
+
+            // Apply rotation Y
+            const radY = rotationY * Math.PI / 180;
+            const cosY = Math.cos(radY);
+            const sinY = Math.sin(radY);
+            const x1 = x * cosY - z * sinY;
+            const z1 = x * sinY + z * cosY;
+
+            // Apply rotation X
+            const radX = rotationX * Math.PI / 180;
+            const cosX = Math.cos(radX);
+            const sinX = Math.sin(radX);
+            const y2 = y * cosX - z1 * sinX;
+            const z2 = y * sinX + z1 * cosX;
+
+            // Perspective projection
+            const perspective = 800;
+            const scale = perspective / (perspective + z2) * zoom;
+
+            return {
+                x: cx + x1 * scale,
+                y: cy + y2 * scale,
+                scale: scale,
+                z: z2
+            };
+        }
+
+        function drawRobot() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Background grid with 3D perspective
+            ctx.strokeStyle = '#21262d';
+            ctx.lineWidth = 1;
+            for (let i = -400; i <= 400; i += 50) {
+                const start = project3D(i, 300, -200);
+                const end = project3D(i, 300, 200);
+                ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(end.x, end.y); ctx.stroke();
+            }
+            for (let i = -200; i <= 200; i += 50) {
+                const start = project3D(-400, 300, i);
+                const end = project3D(400, 300, i);
+                ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(end.x, end.y); ctx.stroke();
+            }
+
+            // Sort parts by Z for proper depth
+            const sortedParts = Object.keys(parts).sort((a, b) => {
+                const projA = project3D(currentPositions[a].x, currentPositions[a].y, currentPositions[a].z);
+                const projB = project3D(currentPositions[b].x, currentPositions[b].y, currentPositions[b].z);
+                return projB.z - projA.z;
+            });
+
+            // Draw connections
+            ctx.strokeStyle = '#79c0ff';
+            ctx.lineWidth = 2;
+            const connections = [
+                ['leftShoulder', 'leftArmUpper'], ['leftArmUpper', 'leftElbow'], ['leftElbow', 'leftArmLower'],
+                ['rightShoulder', 'rightArmUpper'], ['rightArmUpper', 'rightElbow'], ['rightElbow', 'rightArmLower'],
+                ['leftHip', 'leftLegUpper'], ['leftLegUpper', 'leftKnee'], ['leftKnee', 'leftLegLower'],
+                ['rightHip', 'rightLegUpper'], ['rightLegUpper', 'rightKnee'], ['rightKnee', 'rightLegLower']
+            ];
+
+            connections.forEach(([a, b]) => {
+                const projA = project3D(currentPositions[a].x, currentPositions[a].y, currentPositions[a].z);
+                const projB = project3D(currentPositions[b].x, currentPositions[b].y, currentPositions[b].z);
+                ctx.globalAlpha = phase === 'exploded' || phase === 'disassembling' ? 0.15 : 0.5;
+                ctx.beginPath(); ctx.moveTo(projA.x, projA.y); ctx.lineTo(projB.x, projB.y); ctx.stroke();
+            });
+            ctx.globalAlpha = 1;
+
+            // Draw parts
+            sortedParts.forEach(key => {
+                const part = parts[key];
+                const pos = currentPositions[key];
+                const proj = project3D(pos.x, pos.y, pos.z);
+
+                const w = part.w * proj.scale;
+                const h = part.h * proj.scale;
+
+                ctx.fillStyle = part.color;
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2 * proj.scale;
+
+                // Shadow for 3D effect
+                ctx.shadowColor = part.color;
+                ctx.shadowBlur = 10 * proj.scale;
+
+                if (part.type === 'sphere') {
+                    ctx.beginPath();
+                    ctx.arc(proj.x, proj.y, w/2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Highlight
+                    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                    ctx.beginPath();
+                    ctx.arc(proj.x - w*0.15, proj.y - h*0.15, w*0.25, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (part.type === 'roundRect') {
+                    roundRect(ctx, proj.x - w/2, proj.y - h/2, w, h, 8 * proj.scale);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Top highlight
+                    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+                    ctx.beginPath();
+                    ctx.ellipse(proj.x, proj.y - h*0.3, w*0.4, h*0.2, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (part.type === 'screen') {
+                    roundRect(ctx, proj.x - w/2, proj.y - h/2, w, h, 5 * proj.scale);
+                    ctx.fill();
+                    ctx.strokeStyle = '#79c0ff';
+                    ctx.stroke();
+
+                    // Screen content
+                    ctx.fillStyle = phase === 'disassembling' ? '#ffbe0b' : (phase === 'assembling' ? '#58a6ff' : '#3fb950');
+                    ctx.font = `bold ${16 * proj.scale}px monospace`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.shadowBlur = 0;
+                    ctx.fillText(phase === 'disassembling' ? '?' : (phase === 'assembling' ? '...' : '<3'), proj.x, proj.y);
+                } else if (part.type === 'cylinder') {
+                    ctx.fillRect(proj.x - w/2, proj.y - h/2, w, h);
+                    ctx.strokeRect(proj.x - w/2, proj.y - h/2, w, h);
+                } else {
+                    ctx.fillRect(proj.x - w/2, proj.y - h/2, w, h);
+                    ctx.strokeRect(proj.x - w/2, proj.y - h/2, w, h);
+                }
+
+                ctx.shadowBlur = 0;
+
+                // Draw labels if exploded
+                if (phase === 'exploded' || (phase === 'disassembling' && progress > 0.6)) {
+                    ctx.fillStyle = '#f0f6fc';
+                    ctx.font = `bold ${11 * proj.scale}px sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText(part.label, proj.x, proj.y + h/2 + 15 * proj.scale);
+                }
+            });
+
+            // Draw sound waves
+            soundWaves = soundWaves.filter(wave => {
+                wave.radius += 5;
+                wave.alpha -= 0.03;
+                if (wave.alpha <= 0) return false;
+
+                ctx.strokeStyle = `rgba(88, 166, 255, ${wave.alpha})`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                return true;
+            });
+
+            // Draw particles
+            drawParticles();
+
+            // Auto rotation
+            if (autoRotate && !isDragging) {
+                rotationY += 0.5;
+                updateRotationInfo();
+            }
+        }
+
+        function roundRect(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        // Particles
+        const particles = [];
+        for (let i = 0; i < 50; i++) {
+            particles.push({
+                x: (Math.random() - 0.5) * 800,
+                y: (Math.random() - 0.5) * 600,
+                z: (Math.random() - 0.5) * 400,
+                vx: (Math.random() - 0.5) * 0.5,
+                vy: (Math.random() - 0.5) * 0.5,
+                vz: (Math.random() - 0.5) * 0.5,
+                size: Math.random() * 3 + 1,
+                alpha: Math.random() * 0.3 + 0.1
+            });
+        }
+
+        function drawParticles() {
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.z += p.vz;
+                if (Math.abs(p.x) > 400) p.vx *= -1;
+                if (Math.abs(p.y) > 300) p.vy *= -1;
+                if (Math.abs(p.z) > 200) p.vz *= -1;
+
+                const proj = project3D(p.x, p.y, p.z);
+                ctx.fillStyle = `rgba(88, 166, 255, ${p.alpha})`;
+                ctx.beginPath();
+                ctx.arc(proj.x, proj.y, p.size * proj.scale, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        let progress = 0;
+
+        function animate(targetPhase) {
+            if (isAnimating) return;
+            isAnimating = true;
+            phase = targetPhase;
+            startTime = Date.now();
+
+            const startPositions = {};
+            for (let key in parts) {
+                startPositions[key] = { x: currentPositions[key].x, y: currentPositions[key].y, z: currentPositions[key].z };
+            }
+
+            function update() {
+                const elapsed = Date.now() - startTime;
+                progress = Math.min(elapsed / duration, 1);
+
+                const ease = 0.5 * (1 - Math.cos(progress * Math.PI));
+
+                for (let key in parts) {
+                    const part = parts[key];
+                    const targetX = targetPhase === 'exploded' ? part.targetX : part.x;
+                    const targetY = targetPhase === 'exploded' ? part.targetY : part.y;
+                    const targetZ = targetPhase === 'exploded' ? part.targetZ : part.z;
+
+                    currentPositions[key].x = startPositions[key].x + (targetX - startPositions[key].x) * ease;
+                    currentPositions[key].y = startPositions[key].y + (targetY - startPositions[key].y) * ease;
+                    currentPositions[key].z = startPositions[key].z + (targetZ - startPositions[key].z) * ease;
+                }
+
+                progressBar.style.width = `${progress * 100}%`;
+
+                const seconds = Math.floor(elapsed / 1000);
+                const ms = Math.floor((elapsed % 1000) / 10);
+                timerEl.textContent = `${seconds.toString().padStart(2, '0')}:${ms.toString().padStart(2, '0')}`;
+
+                // Play sounds at key moments
+                if (progress > 0.1 && progress < 0.15) playSound('disassemble');
+                if (progress > 0.5 && progress < 0.55) playSound('assemble');
+
+                drawRobot();
+
+                if (progress < 1) {
+                    animationId = requestAnimationFrame(update);
+                } else {
+                    isAnimating = false;
+                    if (targetPhase === 'exploded') {
+                        phase = 'exploded';
+                        statusEl.textContent = '✅ Քանդված! Սեղմեք "Հավաքել"';
+                        partsList.style.display = 'block';
+                        explodeSlider.value = 100;
+                        if (autoMode && autoStep === 0) {
+                            autoStep = 1;
+                            setTimeout(() => startAssembly(), 1500);
+                        }
+                    } else {
+                        phase = 'assembled';
+                        statusEl.textContent = '✅ Հավաքված! Սեղմեք "Քանդել"';
+                        partsList.style.display = 'none';
+                        explodeSlider.value = 0;
+                        if (autoMode && autoStep === 1) {
+                            autoMode = false;
+                            autoStep = 0;
+                            statusEl.textContent = '🎉 Ավարտված! (10 վայրկյան)';
+                            document.getElementById('btnAuto').disabled = false;
+                        }
+                    }
+                }
+            }
+
+            update();
+        }
+
+        function manualExplode(value) {
+            if (isAnimating) return;
+            const factor = value / 100;
+
+            for (let key in parts) {
+                const part = parts[key];
+                currentPositions[key].x = part.x + (part.targetX - part.x) * factor;
+                currentPositions[key].y = part.y + (part.targetY - part.y) * factor;
+                currentPositions[key].z = part.z + (part.targetZ - part.z) * factor;
+            }
+
+            phase = factor > 0.8 ? 'exploded' : factor < 0.2 ? 'assembled' : 'disassembling';
+            partsList.style.display = factor > 0.5 ? 'block' : 'none';
+            statusEl.textContent = factor === 0 ? 'Հավաքված' : factor === 100 ? 'Քանդված' : `Քանդում: ${value}%`;
+
+            drawRobot();
+        }
+
+        function startDisassembly() {
+            if (isAnimating) return;
+            document.getElementById('btnDisassemble').disabled = true;
+            document.getElementById('btnAssemble').disabled = false;
+            statusEl.textContent = '🔧 Քանդում...';
+            playSound('disassemble');
+            animate('exploded');
+        }
+
+        function startAssembly() {
+            if (isAnimating) return;
+            document.getElementById('btnAssemble').disabled = true;
+            document.getElementById('btnDisassemble').disabled = false;
+            statusEl.textContent = '🔩 Հավաքում...';
+            playSound('assemble');
+            animate('assembled');
+        }
+
+        function startAuto() {
+            if (isAnimating) return;
+            autoMode = true;
+            autoStep = 0;
+            document.getElementById('btnAuto').disabled = true;
+            document.getElementById('btnDisassemble').disabled = true;
+            document.getElementById('btnAssemble').disabled = true;
+            statusEl.textContent = '▶️ Ավտոմատ ռեժիմ (10 վայրկյան)...';
+            startDisassembly();
+        }
+
+        // Generate parts list HTML
+        function generatePartsList() {
+            const categories = {};
+            Object.values(parts).forEach(part => {
+                if (!categories[part.category]) categories[part.category] = [];
+                categories[part.category].push(part);
+            });
+
+            const categoryNames = {
+                head: 'Գլուխ', torso: 'Դունչ', arm: 'Ձեռքեր', 
+                leg: 'Ոտքեր', joint: 'Կցամասեր', sensor: 'Սենսորներ'
+            };
+
+            let html = '';
+            for (let cat in categories) {
+                html += `<div style="margin-bottom:10px; border-bottom:1px solid #30363d; padding-bottom:5px;">
+                    <strong style="color:#58a6ff; font-size:11px;">${categoryNames[cat]}</strong>
+                    <span class="part-count">${categories[cat].length}</span>
+                </div>`;
+                categories[cat].forEach(part => {
+                    html += `<div class="part-item">
+                        <div class="part-color" style="background:${part.color}"></div>
+                        <span>${part.label}</span>
+                    </div>`;
+                });
+            }
+            partsListContent.innerHTML = html;
+        }
+
+        // Initialize
+        initPositions();
+        generatePartsList();
+
+        // Animation loop
+        function loop() {
+            drawRobot();
+            requestAnimationFrame(loop);
+        }
+        loop();
+
+        // Idle animation
+        setInterval(() => {
+            if (!isAnimating && phase === 'assembled') {
+                const time = Date.now() / 1000;
+                currentPositions.head.y = parts.head.y + Math.sin(time * 2) * 3;
+                currentPositions.antenna.y = parts.antenna.y + Math.sin(time * 2) * 3;
+                currentPositions.antennaBall.y = parts.antennaBall.y + Math.sin(time * 2) * 3;
+                currentPositions.leftEye.y = parts.leftEye.y + Math.sin(time * 2) * 3;
+                currentPositions.rightEye.y = parts.rightEye.y + Math.sin(time * 2) * 3;
+                currentPositions.mouth.y = parts.mouth.y + Math.sin(time * 2) * 3;
+            }
+        }, 50);
+
+        // Blinking
+        setInterval(() => {
+            if (!isAnimating && phase === 'assembled') {
+                parts.leftEye.w = 4;
+                parts.rightEye.w = 4;
+                setTimeout(() => {
+                    parts.leftEye.w = 22;
+                    parts.rightEye.w = 22;
+                }, 150);
+            }
+        }, 3500);
+
+    </script>
+</body>
+</html>
